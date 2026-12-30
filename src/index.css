@@ -106,6 +106,15 @@ body {
   }
 }
 
+@keyframes subtleRailShimmerReverse {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 120;
+  }
+}
+
 .track-failure-dash {
   stroke-dasharray: 12 6;
   animation: dashFlowFailure 1.3s linear infinite;
@@ -118,6 +127,11 @@ body {
 .track-occupied-shimmer {
   stroke-dasharray: 8 10;
   animation: subtleRailShimmer 2.8s linear infinite;
+}
+
+.track-occupied-shimmer-rev {
+  stroke-dasharray: 8 10;
+  animation: subtleRailShimmerReverse 2.8s linear infinite;
 }
 
 .signal-halo-pulse {

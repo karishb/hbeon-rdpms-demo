@@ -189,12 +189,51 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
                 isSimRunning ? 'packet-live-dot' : ''
               }`}
             />
-            {isSimRunning ? 'Interlocking active' : 'Simulation paused'}
+            {isSimRunning ? 'Live tracking active' : 'Simulation paused'}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-          <span className="font-mono text-[11.5px] text-slate-300/90">
+          {/* Live train route completion badges */}
+          <div className="flex flex-wrap items-center gap-2">
+            {downTrain && (
+              <div className="inline-flex items-center gap-2 rounded-md bg-white/5 border border-cyan-400/30 px-2 py-1">
+                <span className="font-mono text-[10.5px] font-semibold text-cyan-300">
+                  {downTrain.number} →
+                </span>
+                <div className="w-12 h-1.5 rounded-full bg-slate-700 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-150"
+                    style={{
+                      width: `${Math.round(Math.max(0, Math.min(1, downTrain.progress)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <span className="font-mono text-[10.5px] text-slate-200 w-7 text-right">
+                  {Math.round(Math.max(0, Math.min(1, downTrain.progress)) * 100)}%
+                </span>
+              </div>
+            )}
+            {upTrain && (
+              <div className="inline-flex items-center gap-2 rounded-md bg-white/5 border border-sky-400/30 px-2 py-1">
+                <span className="font-mono text-[10.5px] font-semibold text-sky-300">
+                  ← {upTrain.number}
+                </span>
+                <div className="w-12 h-1.5 rounded-full bg-slate-700 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-sky-400 to-indigo-300 transition-all duration-150"
+                    style={{
+                      width: `${Math.round(Math.max(0, Math.min(1, upTrain.progress)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <span className="font-mono text-[10.5px] text-slate-200 w-7 text-right">
+                  {Math.round(Math.max(0, Math.min(1, upTrain.progress)) * 100)}%
+                </span>
+              </div>
+            )}
+          </div>
+          <span className="font-mono text-[11.5px] text-slate-300/90 hidden xl:inline">
             {trainStatusLabel}
           </span>
           <div className="flex items-center gap-1.5">
@@ -239,6 +278,14 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
               <stop offset="0%" stopColor="#e2e8f0" />
               <stop offset="50%" stopColor="#ffffff" />
               <stop offset="100%" stopColor="#f8fafc" />
+            </linearGradient>
+            <linearGradient id="downTrailGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#10b981" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#22d3ee" stopOpacity="1" />
+            </linearGradient>
+            <linearGradient id="upTrailGrad" x1="100%" y1="0%" x2="0%" y2="0%">
+              <stop offset="0%" stopColor="#6366f1" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity="1" />
             </linearGradient>
             <filter id="glowAmber" x="-30%" y="-60%" width="160%" height="220%">
               <feGaussianBlur stdDeviation="3" result="blur" />
@@ -452,6 +499,65 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
                 >
                   {seg.id}
                 </text>
+              </g>
+            )
+          })}
+
+          {/* Animated Live Completed-Route Track Highlight */}
+          {trains.map((tr) => {
+            const pos: Pt = interpolateTrainPos(tr.direction, tr.progress)
+            const isDown = tr.direction === 'down'
+            const startX = isDown ? 20 : 1142
+            const trailEndX = pos.x
+            const hasTrail = isDown
+              ? trailEndX > startX + 2
+              : trailEndX < startX - 2
+            if (!hasTrail) return null
+
+            return (
+              <g key={`trail-${tr.id}`} className="pointer-events-none">
+                {/* Soft outer halo glow */}
+                <line
+                  x1={startX}
+                  y1={pos.y}
+                  x2={trailEndX}
+                  y2={pos.y}
+                  stroke={isDown ? '#22d3ee' : '#38bdf8'}
+                  strokeWidth="13"
+                  opacity="0.22"
+                  strokeLinecap="round"
+                />
+                {/* Primary completed-portion rail color */}
+                <line
+                  x1={startX}
+                  y1={pos.y}
+                  x2={trailEndX}
+                  y2={pos.y}
+                  stroke={isDown ? 'url(#downTrailGrad)' : 'url(#upTrailGrad)'}
+                  strokeWidth="6.5"
+                  strokeLinecap="round"
+                />
+                {/* Crisp animated directional dash indicating live forward progress */}
+                <line
+                  x1={startX}
+                  y1={pos.y}
+                  x2={trailEndX}
+                  y2={pos.y}
+                  stroke="#ffffff"
+                  strokeWidth="1.8"
+                  opacity="0.55"
+                  strokeDasharray="10 14"
+                  className={isDown ? 'track-occupied-shimmer' : 'track-occupied-shimmer-rev'}
+                />
+                {/* Route origin marker dot */}
+                <circle
+                  cx={startX}
+                  cy={pos.y}
+                  r="4.5"
+                  fill={isDown ? '#10b981' : '#818cf8'}
+                  stroke="#ffffff"
+                  strokeWidth="1.2"
+                />
               </g>
             )
           })}
@@ -714,6 +820,14 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3.5 h-1.5 rounded-[2px] bg-white shadow-[0_0_5px_rgba(255,255,255,0.65)]" />
             Train
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-4 h-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 shadow-[0_0_6px_rgba(34,211,238,0.6)]" />
+            <span className="text-cyan-300 font-medium">Completed (Down)</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-4 h-1.5 rounded-full bg-gradient-to-r from-indigo-400 to-sky-300 shadow-[0_0_6px_rgba(56,189,248,0.6)]" />
+            <span className="text-sky-300 font-medium">Completed (Up)</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-[#22c55e]" />
