@@ -119,6 +119,7 @@ export interface TrainState {
   progress: number
   speedKmph: number
   status: 'running' | 'holding' | 'approaching'
+  holdReason?: string
   lineLabel: string
   currentTrackId: string
 }

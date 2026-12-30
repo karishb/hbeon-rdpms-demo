@@ -207,12 +207,19 @@ export default function App() {
     return () => clearInterval(id)
   }, [])
 
-  // Smooth autonomous train animation loop
+  // Keep latest assets accessible inside the rAF loop without resetting animation
+  const assetsRef = useRef(currentStation.assets)
+  useEffect(() => {
+    assetsRef.current = currentStation.assets
+  }, [currentStation.assets])
+
+  // Smooth autonomous train animation loop with real fail-safe interlocking stops
   const lastFrameRef = useRef<number>(0)
   const prevTracksRef = useRef<Record<string, string>>({
     'TR-12957': 'T-12',
     'TR-20902': 'T-07',
   })
+  const prevHoldRef = useRef<Record<string, boolean>>({})
 
   useEffect(() => {
     if (!isSimRunning) {
@@ -220,26 +227,145 @@ export default function App() {
       return
     }
     let rafId = 0
+    const TRAIN_HALF_W = 47
+    const STOP_BUFFER = 8
+    const LINE_START_X = 20
+    const LINE_SPAN = 1122 // 1142 - 20
+
     const step = (ts: number) => {
       if (!lastFrameRef.current) lastFrameRef.current = ts
       const dt = Math.min(0.08, (ts - lastFrameRef.current) / 1000)
       lastFrameRef.current = ts
 
+      const statusMap = new Map<string, string>()
+      for (const a of assetsRef.current) statusMap.set(a.id, a.status)
+
       setTrains((prev) =>
         prev.map((tr) => {
-          const baseRate = tr.direction === 'down' ? 0.022 : 0.017
-          const speedMod =
-            tr.currentTrackId === 'T-12' ? 0.72 : 1.0
+          const isDown = tr.direction === 'down'
+          const curCenterX = isDown
+            ? LINE_START_X + tr.progress * LINE_SPAN
+            : LINE_START_X + LINE_SPAN - tr.progress * LINE_SPAN
+          const curFrontX = isDown
+            ? curCenterX + TRAIN_HALF_W
+            : curCenterX - TRAIN_HALF_W
+
+          // Find any failed track segment on this train's route
+          const lineSegs = YARD_SEGMENTS.filter((s) =>
+            isDown ? s.y1 === 228 : s.y1 === 132,
+          ).sort((a, b) => (isDown ? a.x1 - b.x1 : b.x2 - a.x2))
+
+          const currentSeg =
+            lineSegs.find((s) => curCenterX >= s.x1 && curCenterX <= s.x2) ??
+            lineSegs[0]
+
+          // Emergency stop if train is currently occupying a failed segment
+          const curFailed =
+            currentSeg && statusMap.get(currentSeg.id) === 'failure'
+
+          // Find closest failed segment strictly ahead of the train
+          let blockingSeg: (typeof lineSegs)[number] | undefined
+          if (curFailed) {
+            blockingSeg = currentSeg
+          } else {
+            blockingSeg = lineSegs.find((s) => {
+              if (statusMap.get(s.id) !== 'failure') return false
+              return isDown ? s.x1 >= curFrontX - 6 : s.x2 <= curFrontX + 6
+            })
+          }
+
+          // Check if on or approaching a predictive section (caution speed)
+          const curPredictive =
+            currentSeg && statusMap.get(currentSeg.id) === 'predictive'
+
+          const baseRate = isDown ? 0.022 : 0.017
+          let speedMod = 1.0
+          let nextStatus: TrainState['status'] = 'running'
+          let holdReason: string | undefined
+
+          if (curPredictive) {
+            speedMod = 0.55
+            nextStatus = 'approaching'
+            holdReason = `Caution: ${currentSeg.id} predictive`
+          }
+
           let nextProgress = tr.progress + dt * baseRate * simSpeed * speedMod
           if (nextProgress > 1.04) nextProgress = -0.03
+
+          if (blockingSeg) {
+            if (curFailed) {
+              // Hold immediately in place
+              nextProgress = tr.progress
+              nextStatus = 'holding'
+              holdReason = `HOLD: ${blockingSeg.id} failed`
+            } else {
+              const stopCenterX = isDown
+                ? blockingSeg.x1 - STOP_BUFFER - TRAIN_HALF_W
+                : blockingSeg.x2 + STOP_BUFFER + TRAIN_HALF_W
+              const stopProgress = isDown
+                ? (stopCenterX - LINE_START_X) / LINE_SPAN
+                : (LINE_START_X + LINE_SPAN - stopCenterX) / LINE_SPAN
+
+              if (nextProgress >= stopProgress && tr.progress <= stopProgress + 0.01) {
+                nextProgress = Math.max(0, stopProgress)
+                nextStatus = 'holding'
+                holdReason = `HOLD: ${blockingSeg.id} failed`
+              } else if (tr.progress < stopProgress && stopProgress - tr.progress < 0.09) {
+                // Smooth braking into hold zone
+                speedMod = 0.35
+                nextProgress = Math.min(
+                  stopProgress,
+                  tr.progress + dt * baseRate * simSpeed * speedMod,
+                )
+                nextStatus = 'approaching'
+                holdReason = `Braking: ${blockingSeg.id} failed`
+              }
+            }
+          }
+
+          const wasHolding = prevHoldRef.current[tr.id] ?? false
+          const isHolding = nextStatus === 'holding'
+          if (isHolding && !wasHolding && holdReason) {
+            prevHoldRef.current[tr.id] = true
+            window.setTimeout(() => {
+              pushEvent(
+                'train',
+                `Train ${tr.number} held by interlocking (${holdReason})`,
+                'failure',
+              )
+              pushToast(`Train ${tr.number} stopped — ${holdReason}`)
+            }, 0)
+          } else if (!isHolding && wasHolding) {
+            prevHoldRef.current[tr.id] = false
+            window.setTimeout(() => {
+              pushEvent(
+                'train',
+                `Train ${tr.number} cleared to resume on ${tr.lineLabel}`,
+                'healthy',
+              )
+              pushToast(`Route clear — Train ${tr.number} resumed`)
+            }, 0)
+          }
+
           const currentTrackId = trackIdForPosition(tr.direction, nextProgress)
           if (prevTracksRef.current[tr.id] !== currentTrackId) {
             prevTracksRef.current[tr.id] = currentTrackId
           }
+
           return {
             ...tr,
             progress: nextProgress,
+            status: nextStatus,
+            holdReason,
             currentTrackId,
+            speedKmph:
+              nextStatus === 'holding'
+                ? 0
+                : curPredictive
+                  ? 28
+                  : isDown
+                    ? 68
+                    : 82,
           }
         }),
       )
@@ -248,7 +374,7 @@ export default function App() {
     }
     rafId = requestAnimationFrame(step)
     return () => cancelAnimationFrame(rafId)
-  }, [isSimRunning, simSpeed])
+  }, [isSimRunning, simSpeed, pushEvent, pushToast])
 
   // Dynamic signal interlocking based on train occupancy + live telemetry packet ticks
   useEffect(() => {

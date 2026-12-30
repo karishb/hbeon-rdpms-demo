@@ -197,13 +197,30 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
           {/* Live train route completion badges */}
           <div className="flex flex-wrap items-center gap-2">
             {downTrain && (
-              <div className="inline-flex items-center gap-2 rounded-md bg-white/5 border border-cyan-400/30 px-2 py-1">
-                <span className="font-mono text-[10.5px] font-semibold text-cyan-300">
-                  {downTrain.number} →
+              <div
+                className={`inline-flex items-center gap-2 rounded-md px-2 py-1 border ${
+                  downTrain.status === 'holding'
+                    ? 'bg-red-500/20 border-red-400/60'
+                    : 'bg-white/5 border-cyan-400/30'
+                }`}
+              >
+                <span
+                  className={`font-mono text-[10.5px] font-semibold ${
+                    downTrain.status === 'holding'
+                      ? 'text-red-300'
+                      : 'text-cyan-300'
+                  }`}
+                >
+                  {downTrain.number}{' '}
+                  {downTrain.status === 'holding' ? '■ HOLD' : '→'}
                 </span>
                 <div className="w-12 h-1.5 rounded-full bg-slate-700 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-150"
+                    className={`h-full transition-all duration-150 ${
+                      downTrain.status === 'holding'
+                        ? 'bg-red-400'
+                        : 'bg-gradient-to-r from-emerald-400 to-cyan-300'
+                    }`}
                     style={{
                       width: `${Math.round(Math.max(0, Math.min(1, downTrain.progress)) * 100)}%`,
                     }}
@@ -215,13 +232,30 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
               </div>
             )}
             {upTrain && (
-              <div className="inline-flex items-center gap-2 rounded-md bg-white/5 border border-sky-400/30 px-2 py-1">
-                <span className="font-mono text-[10.5px] font-semibold text-sky-300">
-                  ← {upTrain.number}
+              <div
+                className={`inline-flex items-center gap-2 rounded-md px-2 py-1 border ${
+                  upTrain.status === 'holding'
+                    ? 'bg-red-500/20 border-red-400/60'
+                    : 'bg-white/5 border-sky-400/30'
+                }`}
+              >
+                <span
+                  className={`font-mono text-[10.5px] font-semibold ${
+                    upTrain.status === 'holding'
+                      ? 'text-red-300'
+                      : 'text-sky-300'
+                  }`}
+                >
+                  {upTrain.status === 'holding' ? '■ HOLD' : '←'}{' '}
+                  {upTrain.number}
                 </span>
                 <div className="w-12 h-1.5 rounded-full bg-slate-700 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-sky-400 to-indigo-300 transition-all duration-150"
+                    className={`h-full transition-all duration-150 ${
+                      upTrain.status === 'holding'
+                        ? 'bg-red-400'
+                        : 'bg-gradient-to-r from-sky-400 to-indigo-300'
+                    }`}
                     style={{
                       width: `${Math.round(Math.max(0, Math.min(1, upTrain.progress)) * 100)}%`,
                     }}
@@ -589,14 +623,26 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
                   width={trainW}
                   height={trainH}
                   rx="2.5"
-                  fill="url(#trainBody)"
+                  fill={tr.status === 'holding' ? '#fee2e2' : 'url(#trainBody)'}
+                  stroke={tr.status === 'holding' ? '#ef4444' : 'none'}
+                  strokeWidth={tr.status === 'holding' ? 1.8 : 0}
                 />
                 {/* Coach separators */}
                 <line x1={tx + 24} y1={ty + 1} x2={tx + 24} y2={ty + trainH - 1} stroke="#cbd5e1" strokeWidth="1" />
                 <line x1={tx + 47} y1={ty + 1} x2={tx + 47} y2={ty + trainH - 1} stroke="#cbd5e1" strokeWidth="1" />
                 <line x1={tx + 70} y1={ty + 1} x2={tx + 70} y2={ty + trainH - 1} stroke="#cbd5e1" strokeWidth="1" />
-                {/* Leading headlight cone */}
-                {isMovingRight ? (
+                {/* Leading headlight cone (or red stop bar when holding!) */}
+                {tr.status === 'holding' ? (
+                  <rect
+                    x={isMovingRight ? tx + trainW + 3 : tx - 7}
+                    y={ty - 4}
+                    width="4"
+                    height={trainH + 8}
+                    rx="1.5"
+                    fill="#ef4444"
+                    className="signal-halo-pulse"
+                  />
+                ) : isMovingRight ? (
                   <polygon
                     points={`${tx + trainW},${ty + 1} ${tx + trainW + 26},${ty - 5} ${tx + trainW + 26},${ty + trainH + 5} ${tx + trainW},${ty + trainH - 1}`}
                     fill="rgba(254, 249, 195, 0.24)"
@@ -613,9 +659,19 @@ export const YardDiagram: React.FC<YardDiagramProps> = ({
                   y={tr.direction === 'down' ? ty - 7 : ty + trainH + 14}
                   textAnchor="middle"
                   fontFamily="IBM Plex Mono"
-                  className="fill-white/90 text-[9.5px] font-semibold"
+                  className={`text-[9.5px] font-semibold ${
+                    tr.status === 'holding'
+                      ? 'fill-[#ff7b70]'
+                      : tr.status === 'approaching' && tr.holdReason?.includes('Caution')
+                        ? 'fill-[#ffd84d]'
+                        : 'fill-white/90'
+                  }`}
                 >
-                  {tr.number} {isMovingRight ? '▶' : '◀'}
+                  {tr.status === 'holding'
+                    ? `${tr.number} ■ ${tr.holdReason ?? 'HOLD'}`
+                    : tr.status === 'approaching' && tr.holdReason?.includes('Caution')
+                      ? `${tr.number} ${isMovingRight ? '▶' : '◀'} 28 km/h`
+                      : `${tr.number} ${isMovingRight ? '▶' : '◀'}`}
                 </text>
               </g>
             )
