@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-devanagari: "Noto Sans Devanagari", "IBM Plex Sans", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #eceef0;
+  --bg-surface: #ffffff;
+  --bg-sidebar: #111b21;
+  --bg-yard: #0b2430;
+  --bg-yard-deep: #071922;
+  --border-subtle: #d5d9de;
+  --text-primary: #172026;
+  --text-muted: #52606b;
+  --status-healthy: #22c55e;
+  --status-predictive: #e6a817;
+  --status-failure: #e05246;
+  --board-yellow: #ffd83d;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow-x: hidden;
+}
+
+.font-station-hindi {
+  font-family: var(--font-devanagari);
+}
+
+/* ===== Railway Track & Yard Animations ===== */
+
+@keyframes dashFlowFailure {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -36;
+  }
+}
+
+@keyframes dashFlowPredictive {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes signalHaloPulse {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes trainHeadlight {
+  0%, 100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+@keyframes pointPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 3px rgba(245, 179, 1, 0.8));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(245, 179, 1, 1));
+  }
+}
+
+@keyframes packetBlip {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes subtleRailShimmer {
+  0% {
+    stroke-dashoffset: 120;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.track-failure-dash {
+  stroke-dasharray: 12 6;
+  animation: dashFlowFailure 1.3s linear infinite;
+}
+
+.track-predictive-glow {
+  filter: drop-shadow(0 0 5px rgba(245, 179, 1, 0.55));
+}
+
+.track-occupied-shimmer {
+  stroke-dasharray: 8 10;
+  animation: subtleRailShimmer 2.8s linear infinite;
+}
+
+.signal-halo-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: signalHaloPulse 1.8s ease-in-out infinite;
+}
+
+.point-predictive-pulse {
+  animation: pointPulse 1.8s ease-in-out infinite;
+}
+
+.packet-live-dot {
+  animation: packetBlip 1.4s ease-in-out infinite;
+}
+
+.train-glider {
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.75));
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+}
+
+.yard-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+}
+
+/* Station nameboard classic Indian Railways double border */
+.station-board {
+  background: #ffd83d;
+  border: 2px solid #2b2615;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Drawer / modal fade */
+@keyframes slideInRight {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.22s ease-out both;
+}
+
+@keyframes fadeInUp {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.25s ease-out both;
+}
